@@ -5,19 +5,23 @@ import {
   adminApi,
   ApiError,
   type Overview,
+  type PlatformSettings,
   type StoreDetail,
   type StoreRow,
   type SubscriptionChoice,
   type UserRow,
 } from "./api";
+import { Notifications } from "./Notifications";
 import { supabase } from "./supabase";
+import { PageHeader } from "./ui";
 
-type Page = "home" | "stores" | "users" | "payments" | "settings";
+type Page = "home" | "stores" | "users" | "notifications" | "payments" | "settings";
 
 const NAV: { id: Page; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "stores", label: "Stores" },
   { id: "users", label: "Users" },
+  { id: "notifications", label: "Notifications" },
   { id: "payments", label: "Payments" },
   { id: "settings", label: "Settings" },
 ];
@@ -108,6 +112,7 @@ function Shell({ email }: { email: string }) {
         {page === "home" && <Home onOpenStore={openStore} />}
         {page === "stores" && <Stores selected={storeId} onSelect={setStoreId} />}
         {page === "users" && <Users onOpenStore={openStore} />}
+        {page === "notifications" && <Notifications />}
         {page === "payments" && <Payments />}
         {page === "settings" && <Settings />}
       </main>
@@ -147,7 +152,7 @@ function Home({ onOpenStore }: { onOpenStore: (id: string) => void }) {
       <div className="grid">
         <Stat label="Stores" value={data.stores} />
         <Stat label="Users" value={data.users} hint={data.users_without_store ? `${data.users_without_store} without a store` : "Everyone has a store"} />
-        <Stat label="Paying" value={data.paying} />
+        <Stat label="Paying" value={data.paying} hint={`${data.on_trial} on a free trial`} />
         <Stat label="Scans this month" value={data.scans_this_month} />
       </div>
       <section className="panel">
@@ -205,7 +210,7 @@ function Stores({ selected, onSelect }: { selected: string | null; onSelect: (id
       if (filter === "on" && !row.subscription_enforced) return false;
       if (filter === "off" && row.subscription_enforced) return false;
       if (!needle) return true;
-      return [row.name, row.owner_name, row.owner_email, row.subscription_plan, row.subscription_status]
+      return [row.name, row.owner_name, row.owner_email, row.subscription_plan, row.subscription_status, ...(row.other_stores ?? []).map((store) => store.name)]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle));
     });
@@ -237,6 +242,7 @@ function Stores({ selected, onSelect }: { selected: string | null; onSelect: (id
                   <th>Subscription</th>
                   <th>Status</th>
                   <th>Plan scans</th>
+                  <th>Trial scans</th>
                   <th>Extra</th>
                 </tr>
               </thead>
@@ -246,14 +252,16 @@ function Stores({ selected, onSelect }: { selected: string | null; onSelect: (id
                     <td>
                       <div className="strong">{row.name}</div>
                       <div className="hint">{formatDate(row.created_at)}</div>
+                      {!!row.other_stores?.length && <div className="hint">Also {storeNames(row.other_stores)}</div>}
                     </td>
                     <td>
                       <div>{row.owner_name || "—"}</div>
                       <div className="hint">{row.owner_email}</div>
                     </td>
                     <td><SubscriptionPill row={row} /></td>
-                    <td><StatusPill status={row.subscription_status} /></td>
+                    <td><StatusPill row={row} /></td>
                     <td>{row.plan_scans_remaining}</td>
+                    <td>{row.in_trial ? row.trial_scans_remaining : "—"}</td>
                     <td>{row.topup_scans_remaining}</td>
                   </tr>
                 ))}
@@ -263,12 +271,12 @@ function Stores({ selected, onSelect }: { selected: string | null; onSelect: (id
           </div>
         )}
       </section>
-      {selected && <StoreDrawer id={selected} onClose={() => { onSelect(null); load(); }} />}
+      {selected && <StoreDrawer id={selected} others={rows?.find((row) => row.id === selected)?.other_stores} onClose={() => { onSelect(null); load(); }} />}
     </>
   );
 }
 
-function StoreDrawer({ id, onClose }: { id: string; onClose: () => void }) {
+function StoreDrawer({ id, others, onClose }: { id: string; others: StoreRow["other_stores"]; onClose: () => void }) {
   const [store, setStore] = useState<StoreDetail | null>(null);
   const [delta, setDelta] = useState("5");
   const [note, setNote] = useState("");
@@ -337,15 +345,19 @@ function StoreDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="drawer-head">
               <div>
                 <h1>{store.name}</h1>
-                <p className="sub tight">{store.scans_remaining} scans left · {store.plan_scans_remaining} from the plan · {store.topup_scans_remaining} extra</p>
+                <p className="sub tight">{store.scans_remaining} scans left · {store.plan_scans_remaining} from the plan · {store.trial_scans_remaining} from the trial · {store.topup_scans_remaining} extra</p>
               </div>
               <button className="icon-btn" onClick={onClose} aria-label="Close">×</button>
             </div>
+            {!!others?.length && (
+              <p className="sub tight">This account also has {storeNames(others)}. They share this plan and its scans.</p>
+            )}
             <div className="facts">
               <Fact label="Opened" value={formatDate(store.created_at)} />
               <Fact label="Grace until" value={store.grace_until ? formatDate(store.grace_until) : "—"} />
               <Fact label="Stripe" value={store.has_stripe ? "Linked" : "Not linked"} />
-              <Fact label="Status" value={store.subscription_status} />
+              <Fact label="Free trial" value={trialLabel(store)} />
+              <Fact label="Status" value={statusLabel(store)} />
             </div>
 
             <h2>Subscription</h2>
@@ -409,7 +421,7 @@ function StoreDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="card modal" onClick={(event) => event.stopPropagation()}>
             <h1>{pending === "on" ? "Turn subscription on?" : pending === "off" ? "Turn subscription off?" : "Use the platform setting?"}</h1>
             <p className="sub">
-              {pending === "on" && "This store will need a plan to scan. If they are not already paying and have never had a grace date, they get 14 days. Stripe is not charged from here."}
+              {pending === "on" && "This store will need a plan to scan. If they are not already paying, they get the free trial when it is turned on in Settings, or 14 days if it is not. Stripe is not charged from here."}
               {pending === "off" && (store.has_stripe
                 ? "This store can scan without a plan, and scans will not be counted. Stripe keeps billing them until they cancel."
                 : "This store can scan without a plan, and scans will not be counted.")}
@@ -501,56 +513,91 @@ function Payments() {
   );
 }
 
+type SettingsKey = keyof PlatformSettings;
+
 function Settings() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [confirming, setConfirming] = useState<boolean | null>(null);
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [confirming, setConfirming] = useState<{ key: SettingsKey; next: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    adminApi.settings().then((data) => setEnabled(data.subscription_mode)).catch((err: unknown) => {
+    adminApi.settings().then(setSettings).catch((err: unknown) => {
       setError(err instanceof ApiError ? err.message : "Could not load settings.");
     });
   }, []);
 
-  async function apply(next: boolean) {
+  async function apply({ key, next }: { key: SettingsKey; next: boolean }) {
     setBusy(true);
     setError(null);
     try {
-      const data = await adminApi.setMode(next);
-      setEnabled(data.subscription_mode);
-      setConfirming(null);
+      setSettings(await adminApi.updateSettings({ [key]: next }));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not update the setting.");
     } finally {
+      setConfirming(null);
       setBusy(false);
     }
   }
 
+  const button = (key: SettingsKey, label: string) => (
+    <button
+      className={settings?.[key] ? "btn danger" : "btn"}
+      aria-label={`${settings?.[key] ? "Turn off" : "Turn on"} ${label}`}
+      disabled={!settings || busy}
+      onClick={() => setConfirming({ key, next: !settings?.[key] })}
+    >
+      {settings?.[key] ? "Turn off" : "Turn on"}
+    </button>
+  );
+
+  const confirmText = confirming && {
+    subscription_mode: {
+      title: confirming.next ? "Turn subscription mode on?" : "Turn subscription mode off?",
+      body: !confirming.next
+        ? "Stores that follow the platform setting can scan again without a plan. Stores you turned on individually stay on."
+        : settings?.trial_mode
+          ? "Stores that are not paying and follow the platform setting start the free trial, 7 days and 50 scans, with their next scan."
+          : "Stores that are not already paying, and that follow the platform setting, get 14 days before scans are blocked. Turning this off later does not reset that date.",
+    },
+    trial_mode: {
+      title: confirming.next ? "Turn the free trial on?" : "Turn the free trial off?",
+      body: confirming.next
+        ? "A store that needs a plan and has never had one gets 7 days and 50 scans, starting with its first scan. Each owner gets one trial."
+        : "No new trials will start. Stores already on a trial keep it until their 7 days or 50 scans run out.",
+    },
+  }[confirming.key];
+
   return (
     <>
-      <PageHeader title="Settings" subtitle="The platform switch applies to every store that is still set to Platform." />
+      <PageHeader title="Settings" subtitle="These switches apply to every store that is still set to Platform." />
       <section className="panel switch">
         <div>
-          <strong>Subscription mode</strong>
+          <strong>Subscription mode</strong> <OnOff on={settings?.subscription_mode} />
           <p className="sub tight">
-            Off: stores on Platform can scan, and those scans are not counted. On: a paying store spends one scan per successful invoice or delivery check. Stores that are not paying get 14 days the first time this is turned on. A store set to On or Off on its own page ignores this switch.
+            Off: stores on Platform can scan, and those scans are not counted. On: a paying store spends one scan per successful invoice or delivery check. Stores that are not paying get the free trial when it is on, or 14 days when it is off. A store set to On or Off on its own page ignores this switch.
           </p>
         </div>
-        <button className={enabled ? "btn danger" : "btn"} disabled={enabled === null || busy} onClick={() => setConfirming(!enabled)}>
-          {enabled ? "Turn off" : "Turn on"}
-        </button>
+        {button("subscription_mode", "subscription mode")}
+      </section>
+      <section className="panel switch">
+        <div>
+          <strong>7 day free trial</strong> <OnOff on={settings?.trial_mode} />
+          <p className="sub tight">
+            On: a store that needs a plan and has never had one gets 7 days and up to 50 scans, starting with its first scan. Whichever runs out first ends the trial. Off: no new trials start, and running ones finish.
+          </p>
+          {settings?.trial_mode && !settings.subscription_mode && (
+            <p className="note">Subscription mode is off, so stores on Platform already scan for free. The trial only applies where a plan is required.</p>
+          )}
+        </div>
+        {button("trial_mode", "the free trial")}
       </section>
       {error && <p className="error">{error}</p>}
-      {confirming !== null && (
+      {confirming && confirmText && (
         <div className="modal-back" onClick={() => setConfirming(null)}>
-          <div className="card modal" onClick={(event) => event.stopPropagation()}>
-            <h1>{confirming ? "Turn subscription mode on?" : "Turn subscription mode off?"}</h1>
-            <p className="sub">
-              {confirming
-                ? "Stores that are not already paying, and that follow the platform setting, get 14 days before scans are blocked. Turning this off later does not reset that date."
-                : "Stores that follow the platform setting can scan again without a plan. Stores you turned on individually stay on."}
-            </p>
+          <div className="card modal" role="dialog" aria-modal="true" aria-label={confirmText.title} onClick={(event) => event.stopPropagation()}>
+            <h1>{confirmText.title}</h1>
+            <p className="sub">{confirmText.body}</p>
             <div className="actions">
               <button className="btn ghost" onClick={() => setConfirming(null)}>Cancel</button>
               <button className="btn" disabled={busy} onClick={() => apply(confirming)}>Confirm</button>
@@ -562,13 +609,14 @@ function Settings() {
   );
 }
 
-function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <header className="page-head">
-      <h1>{title}</h1>
-      <p className="sub">{subtitle}</p>
-    </header>
-  );
+/** "Pine Street, Lakeside (archived)" */
+function storeNames(stores: StoreRow["other_stores"]): string {
+  return (stores ?? []).map((store) => (store.archived ? `${store.name} (archived)` : store.name)).join(", ");
+}
+
+function OnOff({ on }: { on: boolean | undefined }) {
+  if (on === undefined) return null;
+  return <span className={on ? "pill good" : "pill"}>{on ? "On" : "Off"}</span>;
 }
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
@@ -600,9 +648,23 @@ function SubscriptionPill({ row }: { row: StoreRow }) {
   );
 }
 
-function StatusPill({ status }: { status: string }) {
-  const tone = status === "active" ? "good" : status === "past_due" ? "bad" : status === "trial" ? "warn" : "";
-  return <span className={`pill cap ${tone}`}>{status.replaceAll("_", " ")}</span>;
+/** New stores have the status "trial" even when no trial was ever started. */
+function statusLabel(row: StoreRow): string {
+  if (row.subscription_status !== "trial") return row.subscription_status.replaceAll("_", " ");
+  return row.in_trial ? "Free trial" : "No plan";
+}
+
+function trialLabel(row: StoreRow): string {
+  if (!row.trial_ends_at) return "Not used";
+  return row.in_trial
+    ? `Until ${formatDate(row.trial_ends_at)}, ${row.trial_scans_remaining} scans left`
+    : `Ended ${formatDate(row.trial_ends_at)}`;
+}
+
+function StatusPill({ row }: { row: StoreRow }) {
+  const status = row.subscription_status;
+  const tone = status === "active" ? "good" : status === "past_due" ? "bad" : row.in_trial ? "warn" : "";
+  return <span className={`pill cap ${tone}`}>{statusLabel(row)}</span>;
 }
 
 function formatDate(value: string | null): string {

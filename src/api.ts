@@ -24,8 +24,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body?.data as T;
 }
 
-export interface Overview {
+export interface PlatformSettings {
   subscription_mode: boolean;
+  trial_mode: boolean;
+}
+
+export interface Overview extends PlatformSettings {
+  on_trial: number;
   stores: number;
   paying: number;
   scans_this_month: number;
@@ -41,6 +46,8 @@ export interface StoreRow {
   subscription_status: string;
   subscription_plan: string | null;
   grace_until: string | null;
+  trial_ends_at: string | null;
+  in_trial: boolean;
   created_at: string;
   owner_name: string | null;
   owner_email: string | null;
@@ -48,7 +55,10 @@ export interface StoreRow {
   subscription_enforced: boolean;
   plan_scans_remaining: number;
   topup_scans_remaining: number;
+  trial_scans_remaining: number;
   scans_remaining: number;
+  /** Other stores on the same account. They share its plan and scans. */
+  other_stores?: { id: string; name: string; archived: boolean }[];
 }
 
 export interface StoreDetail extends StoreRow {
@@ -68,6 +78,31 @@ export interface UserRow {
   role: string | null;
 }
 
+/** Who a notification goes to. `account_id` limits it to one owner's stores. */
+export interface Audience {
+  role: "everyone" | "owners" | "managers" | "workers";
+  plan: "any" | "paying" | "trial" | "none";
+  account_id: string | null;
+}
+
+export interface AudiencePreview {
+  recipients: number;
+  phones: number;
+  push_ready: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  audience: Audience;
+  screen: string | null;
+  recipients: number;
+  pushed: number;
+  opened: number;
+  created_at: string;
+}
+
 export type SubscriptionChoice = "on" | "off" | "platform";
 
 export const adminApi = {
@@ -85,10 +120,15 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ delta, note }),
     }),
-  settings: () => request<{ subscription_mode: boolean; updated_at: string }>("/admin/settings"),
-  setMode: (subscription_mode: boolean) =>
-    request<{ subscription_mode: boolean }>("/admin/settings", {
+  settings: () => request<PlatformSettings & { updated_at: string }>("/admin/settings"),
+  announcements: () => request<{ announcements: Announcement[]; push_ready: boolean }>("/admin/announcements"),
+  previewAnnouncement: (audience: Audience) =>
+    request<AudiencePreview>("/admin/announcements/preview", { method: "POST", body: JSON.stringify(audience) }),
+  sendAnnouncement: (message: { id: string; title: string; body: string; audience: Audience; screen: string | null }) =>
+    request<Announcement>("/admin/announcements", { method: "POST", body: JSON.stringify(message) }),
+  updateSettings: (change: Partial<PlatformSettings>) =>
+    request<PlatformSettings>("/admin/settings", {
       method: "PATCH",
-      body: JSON.stringify({ subscription_mode }),
+      body: JSON.stringify(change),
     }),
 };
