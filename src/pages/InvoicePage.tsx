@@ -76,7 +76,7 @@ function Lines({ invoice }: { invoice: InvoiceDetail }) {
                     <td>
                       <strong>{line.name}</strong>
                       <small>{[line.category ?? "No category", line.barcode && `barcode ${line.barcode}`].filter(Boolean).join(", ")}</small>
-                      {line.pack_quantity && line.pack_quantity > 1 ? <small>{quantity(line.pack_quantity)} per pack, {dollars(line.unit_price / line.pack_quantity)} each</small> : null}
+                      {line.pack_quantity && line.pack_quantity > 1 ? <small>{dollars(line.unit_price / line.pack_quantity)} each, {quantity(line.pack_quantity)} in this price</small> : null}
                       {line.matched_name && line.matched_name.toLowerCase() !== line.name.toLowerCase() && <small>Saved as {line.matched_name}</small>}
                     </td>
                     <td className="num">{quantity(line.quantity)}</td>
