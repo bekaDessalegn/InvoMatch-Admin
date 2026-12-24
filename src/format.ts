@@ -7,11 +7,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export const count = (value: number) => value.toLocaleString("en-US");
 export const plural = (value: number, one: string, many = `${one}s`) => `${count(value)} ${value === 1 ? one : many}`;
 export const cents = (value: number) => (value / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
-export const dollars = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD" });
-/** $12,480 in charts and totals where cents are noise. */
-export const wholeDollars = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 export const compact = (value: number) => value.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 });
-export const quantity = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 3 });
 
 export function date(value: string | null | undefined): string {
   if (!value) return "Never";

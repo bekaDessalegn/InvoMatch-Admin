@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { adminApi, type StoreDetail, type SubscriptionChoice } from "../api";
-import { access, ago, count, date, dateTime, daysUntil, dollars, freeUntil, isPaying, plural, ROLE } from "../format";
+import { access, ago, count, date, dateTime, daysUntil, freeUntil, isPaying, plural, ROLE } from "../format";
 import { go, useRoute } from "../router";
 import { Confirm, Empty, Figures, LoadError, Loading, PageHeader, Pill, Sheet, useAction, useLoad } from "../ui";
 import { DeliveryList } from "./Deliveries";
@@ -53,7 +53,6 @@ function Summary({ store }: { store: StoreDetail }) {
       <Figures
         items={[
           { label: "Invoices", value: count(stats.invoices), note: stats.last_invoice_at ? `Last one ${ago(stats.last_invoice_at).toLowerCase()}` : "None yet" },
-          { label: "Invoice value", value: dollars(stats.invoice_value), note: "Confirmed invoices" },
           { label: "Deliveries checked", value: count(stats.deliveries), note: stats.invoices ? `For ${plural(stats.invoices, "invoice")}` : "None yet" },
           { label: "Suppliers", value: count(stats.vendors), note: plural(stats.items, "product") },
           { label: "Signed up", value: date(store.created_at), note: ago(store.created_at) },

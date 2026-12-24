@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { ApiError, type DeliveryStatus, type InvoiceRow, type Photo } from "./api";
+import { ApiError, type DeliveryStatus, type InvoiceRow } from "./api";
 import { count, type Tone } from "./format";
 import { go } from "./router";
 
@@ -13,6 +13,7 @@ const PATHS = {
   deliveries: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10",
   notifications: "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2.2 2.2 0 0 0 4 0",
   plans: "M3 6h18v12H3zM3 10h18M7 14.5h4",
+  legal: "M12 4v16M8 20h8M5 7h14M5 7l-3 7a3.2 3.2 0 0 0 6 0zM19 7l-3 7a3.2 3.2 0 0 0 6 0z",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5",
   menu: "M4 7h16M4 12h16M4 17h16",
@@ -21,8 +22,6 @@ const PATHS = {
   next: "M9 5l7 7-7 7",
   download: "M12 4v11M7 10.5l5 5 5-5M4 20h16",
   open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
-  rotate: "M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6",
-  zoom: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M16 16l5 5M8 11h6M11 8v6",
   signout: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4",
   check: "M5 12.5l4.5 4.5L19 7.5",
   alert: "M12 4l9 16H3zM12 10v4M12 17v.5",
@@ -287,85 +286,5 @@ export function Confirm({ title, body, action, busy, error, onConfirm, onClose, 
         <button className={danger ? "btn danger" : "btn"} disabled={busy} onClick={onConfirm} data-focus>{busy ? "Saving…" : action}</button>
       </div>
     </Dialog>
-  );
-}
-
-/** Small photos that open large. */
-export function PhotoGrid({ photos, name }: { photos: Photo[]; name: string }) {
-  const [open, setOpen] = useState<number | null>(null);
-  return (
-    <>
-      <div className="photo-grid">
-        {photos.map((photo, index) => <PhotoButton key={index} photo={photo} label={`Open ${name} photo ${index + 1}`} onOpen={() => setOpen(index)} />)}
-      </div>
-      {open !== null && <Viewer photos={photos} start={open} name={name} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
-export function PhotoButton({ photo, label, onOpen, extra }: { photo: Photo | undefined; label: string; onOpen: () => void; extra?: string | undefined }) {
-  const [broken, setBroken] = useState(false);
-  if (!photo?.url || broken) return <span className="photo missing">{photo ? "This photo is no longer stored" : "No photo"}</span>;
-  return (
-    <button type="button" className="photo" aria-label={label} onClick={(event) => { event.stopPropagation(); onOpen(); }}>
-      {photo.pdf ? <span className="pdf"><Icon name="invoices" size={24} />PDF</span> : <img src={photo.url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />}
-      {extra && <span className="photo-count">{extra}</span>}
-    </button>
-  );
-}
-
-/** One page of paper with zoom and turn. PDFs use the browser's own reader. */
-export function Paper({ photo, name }: { photo: Photo; name: string }) {
-  const [zoomed, setZoomed] = useState(false);
-  const [turn, setTurn] = useState(0);
-  const [broken, setBroken] = useState(false);
-  if (!photo.url || broken) return <div className="paper"><Empty title="This photo is no longer stored" /></div>;
-  if (photo.pdf) {
-    return (
-      <div className="paper">
-        <iframe src={photo.url} title={name} />
-        <div className="paper-tools"><a href={photo.url} target="_blank" rel="noreferrer"><Icon name="open" />Open the PDF</a></div>
-      </div>
-    );
-  }
-  return (
-    <div className="paper">
-      <div className={zoomed ? "paper-view zoomed" : "paper-view"} tabIndex={zoomed ? 0 : -1}>
-        <img src={photo.url} alt={name} style={{ transform: `rotate(${turn}deg)` }} className={turn % 180 ? "sideways" : ""} onClick={() => setZoomed((value) => !value)} onError={() => setBroken(true)} />
-      </div>
-      <div className="paper-tools">
-        <button type="button" aria-pressed={zoomed} onClick={() => setZoomed((value) => !value)}><Icon name="zoom" />{zoomed ? "Fit" : "Zoom in"}</button>
-        <button type="button" onClick={() => setTurn((value) => value + 90)}><Icon name="rotate" />Turn</button>
-        <a href={photo.url} target="_blank" rel="noreferrer"><Icon name="open" />Full size</a>
-      </div>
-    </div>
-  );
-}
-
-export function Viewer({ photos, start, name, onClose, footer }: { photos: Photo[]; start: number; name: string; onClose: () => void; footer?: ReactNode }) {
-  const [index, setIndex] = useState(start);
-  const box = useDialog(onClose);
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "ArrowRight") setIndex((value) => Math.min(photos.length - 1, value + 1));
-      if (event.key === "ArrowLeft") setIndex((value) => Math.max(0, value - 1));
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [photos.length]);
-  const photo = photos[index];
-  return (
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={name} ref={box} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="viewer-bar">
-        <span>{name}{photos.length > 1 ? `, photo ${index + 1} of ${photos.length}` : ""}</span>
-        <button type="button" onClick={onClose} aria-label="Close" data-focus><Icon name="close" /></button>
-      </div>
-      {photo && <Paper key={index} photo={photo} name={`${name} photo ${index + 1}`} />}
-      <div className="viewer-foot">
-        {photos.length > 1 && <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}><Icon name="back" />Previous</button>}
-        {footer}
-        {photos.length > 1 && <button type="button" disabled={index === photos.length - 1} onClick={() => setIndex(index + 1)}>Next<Icon name="next" /></button>}
-      </div>
-    </div>
   );
 }

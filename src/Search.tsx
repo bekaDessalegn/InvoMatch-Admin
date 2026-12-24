@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 
-import { adminApi, type InvoiceRow } from "./api";
-import { dollars } from "./format";
+import { adminApi } from "./api";
 import { go } from "./router";
 import { Dialog, Icon, useLoad, type IconName } from "./ui";
 
@@ -13,25 +12,12 @@ interface Result {
   to: string;
 }
 
-/** Finds a store, a person or an invoice from anywhere. Opens with Ctrl or Command and K. */
+/** Finds a store or a person from anywhere. Opens with Ctrl or Command and K. */
 export function Search({ onClose }: { onClose: () => void }) {
   const { data } = useLoad(() => Promise.all([adminApi.stores(), adminApi.users()]), "search");
   const [text, setText] = useState("");
-  const [invoices, setInvoices] = useState<{ q: string; rows: InvoiceRow[] }>({ q: "", rows: [] });
   const [at, setAt] = useState(0);
   const needle = text.trim().toLowerCase();
-
-  useEffect(() => {
-    if (needle.length < 2) return;
-    let current = true;
-    const timer = setTimeout(() => {
-      adminApi.invoices({ q: needle }).then((page) => current && setInvoices({ q: needle, rows: page.rows.slice(0, 5) })).catch(() => undefined);
-    }, 250);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [needle]);
 
   const results = useMemo<Result[]>(() => {
     if (!needle) return [];
@@ -40,9 +26,8 @@ export function Search({ onClose }: { onClose: () => void }) {
     return [
       ...stores.filter((row) => has(row.name, row.owner_name, row.owner_email, ...row.other_stores.map((store) => store.name))).slice(0, 6).map((row): Result => ({ key: `s${row.id}`, icon: "stores", title: row.name, detail: row.owner_name || row.owner_email || "Store", to: `stores/${row.id}` })),
       ...people.filter((row) => has(row.full_name, row.email)).slice(0, 5).map((row): Result => ({ key: `p${row.id}`, icon: "people", title: row.full_name, detail: row.email, to: row.store_id ? `stores/${row.store_id}` : `people?q=${encodeURIComponent(row.email)}` })),
-      ...(invoices.q === needle ? invoices.rows : []).map((row): Result => ({ key: `i${row.id}`, icon: "invoices", title: `${row.vendor_name}, ${row.invoice_number}`, detail: `${row.store_name}, ${dollars(row.total)}`, to: `invoices/${row.id}` })),
     ];
-  }, [data, needle, invoices]);
+  }, [data, needle]);
   useEffect(() => setAt(0), [needle]);
 
   const open = (result: Result | undefined) => {
@@ -59,7 +44,7 @@ export function Search({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Search" onClose={onClose} className="finder">
-      <label className="search"><Icon name="search" /><input type="search" role="combobox" aria-expanded={results.length > 0} aria-controls="found" aria-activedescendant={results[at] ? `found-${at}` : undefined} aria-label="Search stores, people and invoices" placeholder="A store, a person, a supplier or an invoice number" value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} autoComplete="off" data-focus /></label>
+      <label className="search"><Icon name="search" /><input type="search" role="combobox" aria-expanded={results.length > 0} aria-controls="found" aria-activedescendant={results[at] ? `found-${at}` : undefined} aria-label="Search stores and people" placeholder="A store or a person" value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} autoComplete="off" data-focus /></label>
       <ul id="found" role="listbox" aria-label="Results">
         {results.map((result, index) => (
           <li key={result.key} id={`found-${index}`} role="option" aria-selected={index === at} onPointerMove={() => setAt(index)} onClick={() => open(result)}>
@@ -67,7 +52,7 @@ export function Search({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
-      {needle.length > 0 && results.length === 0 && <p className="soft">{!data || (needle.length > 1 && invoices.q !== needle) ? "Looking…" : "Nothing found."}</p>}
+      {needle.length > 0 && results.length === 0 && <p className="soft">{!data ? "Looking…" : "Nothing found."}</p>}
     </Dialog>
   );
 }

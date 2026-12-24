@@ -4,8 +4,8 @@ import type { Session } from "@supabase/supabase-js";
 import logo from "./assets/logo.png";
 import { Analytics } from "./pages/Analytics";
 import { Deliveries } from "./pages/Deliveries";
-import { InvoicePage } from "./pages/InvoicePage";
 import { Invoices } from "./pages/Invoices";
+import { Legal } from "./pages/Legal";
 import { Notifications } from "./pages/Notifications";
 import { Overview } from "./pages/Overview";
 import { People } from "./pages/People";
@@ -32,6 +32,7 @@ const NAV: { id: string; label: string; icon: IconName }[][] = [
   [
     { id: "notifications", label: "Notifications", icon: "notifications" },
     { id: "plans", label: "Plans", icon: "plans" },
+    { id: "legal", label: "Legal", icon: "legal" },
     { id: "settings", label: "Settings", icon: "settings" },
   ],
 ];
@@ -145,10 +146,11 @@ function view(parts: string[], known: boolean): ReactNode {
     case "analytics": return <Analytics />;
     case "stores": return id ? <StorePage key={id} id={id} tab={["invoices", "deliveries", "access"].includes(tab) ? tab : ""} /> : <Stores />;
     case "people": return <People />;
-    case "invoices": return id ? <InvoicePage key={id} id={id} /> : <Invoices />;
+    case "invoices": return <Invoices />;
     case "deliveries": return <Deliveries />;
     case "notifications": return <Notifications />;
     case "plans": return <Plans />;
+    case "legal": return <Legal />;
     case "settings": return <Settings />;
     default: return <Overview />;
   }

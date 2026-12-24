@@ -1,6 +1,6 @@
 import { adminApi, type ActivityEvent, type StoreRow } from "../api";
 import { TimeChart } from "../charts";
-import { access, ago, cents, count, date, daysSince, daysUntil, dollars, freeUntil, isPaying, plural, type Tone } from "../format";
+import { access, ago, cents, count, date, daysSince, daysUntil, freeUntil, isPaying, plural, type Tone } from "../format";
 import { DELIVERY, Empty, Figures, Icon, LoadError, Loading, PageHeader, Sheet, useLoad, type IconName } from "../ui";
 
 const BLUE = "#1857e0";
@@ -75,15 +75,14 @@ export function Overview() {
 const EVENT_ICON: Record<ActivityEvent["kind"], IconName> = { invoice: "invoices", delivery: "deliveries", account: "stores", store: "stores", credit: "plans" };
 
 function Event({ event }: { event: ActivityEvent }) {
-  const to = event.invoice_id ? `invoices/${event.invoice_id}` : event.account_id ? `stores/${event.account_id}` : "stores";
+  const to = event.account_id ? `stores/${event.account_id}` : "stores";
   const who = event.person ?? "Someone";
-  const vendor = event.vendor_name ?? "a supplier";
   const text = {
-    invoice: `${who} scanned ${vendor}, ${dollars(event.amount ?? 0)}`,
-    delivery: `${who} checked ${vendor}: ${event.status ? DELIVERY[event.status].label.toLowerCase() : "done"}`,
+    invoice: `${who} scanned an invoice`,
+    delivery: `${who} checked a delivery: ${event.status ? DELIVERY[event.status].label.toLowerCase() : "done"}`,
     account: "New store owner signed up",
     store: "Added another store",
-    credit: `Got ${dollars(event.amount ?? 0)} back from ${vendor}`,
+    credit: "Got a supplier credit back",
   }[event.kind];
   return (
     <li>
