@@ -27,7 +27,7 @@ export function StorePage({ id, tab }: { id: string; tab: string }) {
     <>
       <PageHeader title={store.name} back={back} subtitle={<>{store.owner_name || "No owner name"}{store.owner_email && <> <a href={`mailto:${store.owner_email}`}>{store.owner_email}</a></>}</>}>
         <Pill tone={state.tone}>{state.label}</Pill>
-        <button className="btn quiet" onClick={() => go(`notifications?account=${id}`)}>Send a notification</button>
+        <button className="btn quiet" onClick={() => go(`notifications?account=${store.account_id}`)}>Send a notification</button>
       </PageHeader>
       <nav className="tabs" aria-label="Store">
         {TABS.map((item) => (
@@ -39,8 +39,8 @@ export function StorePage({ id, tab }: { id: string; tab: string }) {
         ))}
       </nav>
       {tab === "" && <Summary store={store} />}
-      {tab === "invoices" && <InvoiceList path={`${path}/invoices`} params={params} account={id} stores={store.stores} />}
-      {tab === "deliveries" && <DeliveryList path={`${path}/deliveries`} params={params} account={id} stores={store.stores} />}
+      {tab === "invoices" && <InvoiceList path={`${path}/invoices`} params={params} store={id} />}
+      {tab === "deliveries" && <DeliveryList path={`${path}/deliveries`} params={params} store={id} />}
       {tab === "access" && <Access store={store} reload={reload} />}
     </>
   );
@@ -55,16 +55,16 @@ function Summary({ store }: { store: StoreDetail }) {
           { label: "Invoices", value: count(stats.invoices), note: stats.last_invoice_at ? `Last one ${ago(stats.last_invoice_at).toLowerCase()}` : "None yet" },
           { label: "Deliveries checked", value: count(stats.deliveries), note: stats.invoices ? `For ${plural(stats.invoices, "invoice")}` : "None yet" },
           { label: "Suppliers", value: count(stats.vendors), note: plural(stats.items, "product") },
-          { label: "Signed up", value: date(store.created_at), note: ago(store.created_at) },
+          { label: store.id === store.account_id ? "Signed up" : "Added", value: date(store.created_at), note: ago(store.created_at) },
         ]}
       />
       <div className="halves">
-        <Sheet title="Stores" note={store.stores.length > 1 ? "They share one plan, its scans, suppliers and products" : undefined}>
+        <Sheet title={store.stores.length > 1 ? "Their stores" : "Store"} note={store.stores.length > 1 ? "The same owner. Each store has its own plan and scans" : undefined}>
           <ul className="list">
             {store.stores.map((row) => (
               <li key={row.id}>
-                <span><strong>{row.name}</strong><small>{row.address || "No address"}</small></span>
-                {row.archived ? <Pill>Archived</Pill> : <span className="soft">{plural(row.invoices, "invoice")}</span>}
+                <span><strong>{row.id === store.id ? row.name : <a href={`#/stores/${row.id}`}>{row.name}</a>}</strong><small>{row.address || "No address"}, {plural(row.invoices, "invoice")}</small></span>
+                {row.archived ? <Pill>Archived</Pill> : <Pill tone={access(row).tone}>{access(row).label}</Pill>}
               </li>
             ))}
           </ul>
@@ -131,10 +131,12 @@ function Access({ store, reload }: { store: StoreDetail; reload: () => void }) {
     reload();
   }
 
+  // The trial is for an owner's first store. Free days on another one leave it alone.
+  const usesTrial = store.id === store.account_id ? " This uses up their 7 day trial." : "";
   const consequence = {
     normal: until ? `Free access ends now instead of ${date(until)}. ` : "",
-    until: `Unlimited scans until the end of ${date(day)}. After that the owner chooses a plan. This uses up their 7 day trial. `,
-    free: "Unlimited scans until you change it. This uses up their 7 day trial. ",
+    until: `Unlimited scans until the end of ${date(day)}. After that the owner chooses a plan.${usesTrial} `,
+    free: `Unlimited scans until you change it.${usesTrial} `,
     required: until ? `Free access ends now instead of ${date(until)}. ` : "",
   }[choice];
   const next = choice === "normal" || choice === "required"
@@ -142,14 +144,14 @@ function Access({ store, reload }: { store: StoreDetail; reload: () => void }) {
       ? "They can still scan for free while subscriptions are off in Settings."
       : store.in_trial
         ? "Their free trial keeps running until it ends."
-        : settings.data?.trial_mode && current !== "until" && current !== "free"
+        : settings.data?.trial_mode && store.id === store.account_id && current !== "until" && current !== "free"
           ? "They need a plan to scan. If they never had a free trial or free access, their next scan starts the trial."
           : "They need a plan for their next scan."
     : "";
 
   return (
     <div className="halves wide-first">
-      <Sheet title="Access" note={paying ? "This store pays for a plan. Changing access does not change what Stripe charges." : "What this owner's stores can do without paying"}>
+      <Sheet title="Access" note={paying ? "This store pays for a plan. Changing access does not change what Stripe charges." : "What this store can do without paying. Other stores of this owner are not changed"}>
         <fieldset className="choices">
           <legend className="sr">Access</legend>
           {options.map((option) => (

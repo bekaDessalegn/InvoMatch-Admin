@@ -24,7 +24,7 @@ export function Stores() {
 
   const found = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (data ?? []).filter((row) => !needle || [row.name, row.owner_name, row.owner_email, ...row.other_stores.map((store) => store.name)].some((value) => value?.toLowerCase().includes(needle)));
+    return (data ?? []).filter((row) => !needle || [row.name, row.owner_name, row.owner_email].some((value) => value?.toLowerCase().includes(needle)));
   }, [data, query]);
   // A failed payment is still someone on a plan.
   const inGroup = (row: (typeof found)[number], id: Group) => id === "all" || access(row).group === id || (id === "paying" && access(row).group === "problem");
@@ -34,13 +34,13 @@ export function Stores() {
 
   const save = () => saveCsv(
     "invomatch-stores",
-    ["Store", "Other stores", "Owner", "Email", "Access", "Scans left", "Invoices", "Last invoice", "Signed up"],
-    visible.map((row) => [row.name, row.other_stores.map((store) => store.name).join("; "), row.owner_name, row.owner_email, access(row).label, row.scans_remaining, row.invoices, row.last_invoice_at?.slice(0, 10) ?? "", row.created_at.slice(0, 10)]),
+    ["Store", "Owner", "Email", "Access", "Scans left", "Invoices", "Last invoice", "Signed up"],
+    visible.map((row) => [row.name, row.owner_name, row.owner_email, access(row).label, row.scans_remaining, row.invoices, row.last_invoice_at?.slice(0, 10) ?? "", row.created_at.slice(0, 10)]),
   );
 
   return (
     <>
-      <PageHeader title="Stores" subtitle="One line for each owner. All their stores share one plan.">
+      <PageHeader title="Stores" subtitle="One line for each store. Every store has its own plan.">
         <button className="btn quiet" disabled={!visible.length} onClick={save}><Icon name="download" />Download list</button>
       </PageHeader>
       <div className="filters">
@@ -63,8 +63,8 @@ export function Stores() {
                   const state = access(row);
                   return (
                     <LinkRow key={row.id} to={`stores/${row.id}`}>
-                      <td><strong>{row.name}</strong>{row.other_stores.length > 0 && <small>and {plural(row.other_stores.length, "more store")}</small>}</td>
-                      <td>{row.owner_name || "No name"}<small>{row.owner_email}</small></td>
+                      <td><strong>{row.name}</strong>{row.archived_at && <small>Archived</small>}</td>
+                      <td>{row.owner_name || "No name"}<small>{row.owner_email}{row.other_stores.length > 0 && `, ${plural(row.other_stores.length + 1, "store")}`}</small></td>
                       <td><Pill tone={state.tone}>{state.label}</Pill></td>
                       <td className="num">{isPaying(row) || state.group === "trial" ? count(row.scans_remaining) : state.group === "free" ? <span className="soft">No limit</span> : count(row.scans_remaining)}</td>
                       <td className="num">{count(row.invoices)}</td>

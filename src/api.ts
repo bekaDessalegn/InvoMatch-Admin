@@ -34,6 +34,7 @@ export interface PlanCount {
   name: string;
   scans: number;
   price_cents: number;
+  /** Stores on this plan. */
   accounts: number;
 }
 
@@ -55,7 +56,10 @@ export interface Overview extends PlatformSettings {
 
 export interface StoreRow {
   id: string;
+  /** The owner's first store. The same as `id` on that one. */
+  account_id: string;
   name: string;
+  archived_at: string | null;
   subscription_status: string;
   subscription_plan: string | null;
   grace_until: string | null;
@@ -72,14 +76,18 @@ export interface StoreRow {
   scans_remaining: number;
   invoices: number;
   last_invoice_at: string | null;
-  /** Other stores on the same account. They share its plan and scans. */
+  /** Other stores of the same owner. Each has its own plan and scans. */
   other_stores: { id: string; name: string; archived: boolean }[];
 }
 
 export interface StoreDetail extends Omit<StoreRow, "invoices" | "last_invoice_at" | "other_stores"> {
   address: string | null;
   stats: { invoices: number; deliveries: number; vendors: number; items: number; last_invoice_at: string | null };
-  stores: { id: string; name: string; address: string | null; archived: boolean; created_at: string; invoices: number }[];
+  /** Every store of this owner, this one included. */
+  stores: ({ id: string; name: string; address: string | null; archived: boolean; created_at: string; invoices: number } & Pick<
+    StoreRow,
+    "subscription_status" | "subscription_plan" | "subscription_override" | "subscription_enforced" | "grace_until" | "in_trial" | "trial_ends_at"
+  >)[];
   has_stripe: boolean;
   members: { user_id: string; role: string; full_name: string; email: string }[];
   ledger: { id: string; delta: number; reason: string; note: string | null; created_at: string }[];
@@ -143,6 +151,7 @@ export interface Page<T> {
 export interface InvoiceRow {
   id: string;
   store_name: string;
+  store_id: string;
   account_id: string;
   status: "draft" | "confirmed";
   source_type: "photo" | "pdf";
@@ -154,6 +163,7 @@ export interface InvoiceRow {
 export interface DeliveryRow {
   id: string;
   store_name: string;
+  store_id: string;
   account_id: string;
   status: DeliveryStatus;
   created_at: string;
@@ -165,6 +175,7 @@ export interface ActivityEvent {
   kind: "invoice" | "delivery" | "account" | "store" | "credit";
   at: string;
   store_name: string;
+  store_id: string | null;
   account_id: string | null;
   person: string | null;
   status: DeliveryStatus | null;
@@ -194,7 +205,6 @@ export interface Analytics {
 }
 
 export interface ListFilter {
-  account?: string | undefined;
   store?: string | undefined;
   status?: string | undefined;
   page?: number | undefined;

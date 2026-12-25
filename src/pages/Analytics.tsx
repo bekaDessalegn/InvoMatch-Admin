@@ -28,7 +28,7 @@ export function Analytics() {
         <Segment label="Time range" value={days} options={RANGES} onChange={(value) => change({ days: value })} />
         <select className="field" aria-label="Store owner" value={account} onChange={(event) => change({ account: event.target.value || null })}>
           <option value="">Every store owner</option>
-          {(stores.data ?? []).map((row) => <option key={row.id} value={row.id}>{row.name}{row.other_stores.length ? ` and ${row.other_stores.length} more` : ""}</option>)}
+          {(stores.data ?? []).filter((row) => row.id === row.account_id).map((row) => <option key={row.id} value={row.id}>{row.name}{row.other_stores.length ? ` and ${row.other_stores.length} more` : ""}</option>)}
         </select>
       </div>
       {error ? <Sheet><LoadError message={error} retry={reload} /></Sheet> : !data ? <Sheet><Loading rows={10} /></Sheet> : <div className={loading ? "stack dim" : "stack"}><Report data={data} one={!!account} /></div>}
@@ -93,7 +93,7 @@ function Report({ data, one }: { data: Data; one: boolean }) {
                 <thead><tr><th>Store</th><th className="num">Invoices</th><th className="num">Deliveries</th></tr></thead>
                 <tbody>
                   {data.top_stores.map((row) => (
-                    <LinkRow key={row.store_id} to={`stores/${row.account_id}`}>
+                    <LinkRow key={row.store_id} to={`stores/${row.store_id}`}>
                       <td><strong>{row.name}</strong></td><td className="num">{count(row.invoices)}</td><td className="num">{count(row.deliveries)}</td>
                     </LinkRow>
                   ))}

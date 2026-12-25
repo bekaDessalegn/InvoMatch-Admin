@@ -16,8 +16,8 @@ export function Invoices() {
 interface ListProps {
   path: string;
   params: URLSearchParams;
-  account?: string;
-  stores?: { id: string; name: string }[];
+  /** Only this store. */
+  store?: string;
 }
 
 const SHOW = [
@@ -27,23 +27,20 @@ const SHOW = [
   { id: "draft", label: "Drafts" },
 ];
 
-export function InvoiceList({ path, params, account, stores = [] }: ListProps) {
+export function InvoiceList({ path, params, store }: ListProps) {
   const status = SHOW.find((item) => item.id === params.get("show"))?.id ?? "all";
   const page = Math.max(1, Number(params.get("page")) || 1);
-  const store = params.get("store") ?? "";
   const change = (changes: Record<string, string | null>) => setParams(path, params, { page: null, ...changes });
 
   const { data, error, loading, reload } = useLoad(
-    () => adminApi.invoices({ account, store: store || undefined, status: status === "all" ? undefined : status, page }),
-    [account, store, status, page].join("|"),
+    () => adminApi.invoices({ store, status: status === "all" ? undefined : status, page }),
+    [store, status, page].join("|"),
   );
-  const one = !!account && stores.length <= 1;
 
   return (
     <>
       <div className="filters">
         <Segment label="Show" value={status} options={SHOW} onChange={(value) => change({ show: value === "all" ? null : value })} />
-        {stores.length > 1 && <StoreSelect stores={stores} value={store} onChange={(value) => change({ store: value || null })} />}
       </div>
       <Sheet className={loading && data ? "dim" : ""}>
         {error ? <LoadError message={error} retry={reload} /> : !data ? <Loading rows={8} /> : data.rows.length === 0 ? (
@@ -52,11 +49,11 @@ export function InvoiceList({ path, params, account, stores = [] }: ListProps) {
           <>
             <div className="table-wrap">
               <table>
-                <thead><tr>{!one && <th>Store</th>}<th>Scanned by</th><th>From</th><th>Delivery</th><th>Scanned</th></tr></thead>
+                <thead><tr>{!store && <th>Store</th>}<th>Scanned by</th><th>From</th><th>Delivery</th><th>Scanned</th></tr></thead>
                 <tbody>
                   {data.rows.map((row) => (
-                    <LinkRow key={row.id} to={`stores/${row.account_id}`}>
-                      {!one && <td><strong>{row.store_name}</strong></td>}
+                    <LinkRow key={row.id} to={`stores/${row.store_id}`}>
+                      {!store && <td><strong>{row.store_name}</strong></td>}
                       <td>{row.created_by_name ?? <span className="soft">Someone who left</span>}</td>
                       <td>{row.source_type === "pdf" ? "PDF" : "Photo"}</td>
                       <td><DeliveryPill status={row.delivery_status} invoice={row.status} /></td>
@@ -71,14 +68,5 @@ export function InvoiceList({ path, params, account, stores = [] }: ListProps) {
         )}
       </Sheet>
     </>
-  );
-}
-
-export function StoreSelect({ stores, value, onChange }: { stores: { id: string; name: string }[]; value: string; onChange: (value: string) => void }) {
-  return (
-    <select className="field" aria-label="Store" value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">All their stores</option>
-      {stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
-    </select>
   );
 }

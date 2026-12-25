@@ -22,15 +22,15 @@ export function Settings() {
     {
       key: "trial_mode",
       title: "7 day free trial for new stores",
-      text: data.trial_mode ? "A store that never had a plan gets 7 days and up to 50 scans, starting with its first scan. One trial for each owner." : "New stores choose a plan before their first scan. Trials that already started keep running.",
+      text: data.trial_mode ? "A store that never had a plan gets 7 days and up to 50 scans, starting with its first scan. One trial for each owner, on their first store." : "New stores choose a plan before their first scan. Trials that already started keep running.",
     },
   ];
   const text = changing && {
     subscription_mode: changing.next
-      ? { title: "Ask stores for a plan?", action: "Turn on", body: data.trial_mode ? "Stores without a plan start the free trial with their next scan. If they already had one, they need to choose a plan." : "Stores without a plan that never had free days before get 14 free days. The rest need a plan right away." }
+      ? { title: "Ask stores for a plan?", action: "Turn on", body: data.trial_mode ? "An owner's first store starts the free trial with its next scan, or needs a plan if it already had one. Their other stores get 14 free days first, unless they had free days before." : "Stores without a plan that never had free days before get 14 free days. The rest need a plan right away." }
       : { title: "Let every store scan for free?", action: "Turn off", body: "Scans stop being counted, except for stores set to always need a plan. Stripe keeps charging the stores that already pay. Turning this back on can give stores that never had free days 14 of them." },
     trial_mode: changing.next
-      ? { title: "Offer the free trial?", action: "Turn on", body: "A store that needs a plan and never had one gets 7 days and up to 50 scans, starting with its first scan." }
+      ? { title: "Offer the free trial?", action: "Turn on", body: "An owner's first store gets 7 days and up to 50 scans when it never had a plan, starting with its first scan. Their other stores need a plan." }
       : { title: "Stop offering the free trial?", action: "Turn off", body: "New stores choose a plan before their first scan. Trials that already started keep running until they end." },
   }[changing.key];
 

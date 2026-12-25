@@ -24,7 +24,7 @@ export function Search({ onClose }: { onClose: () => void }) {
     const has = (...values: (string | null)[]) => values.some((value) => value?.toLowerCase().includes(needle));
     const [stores = [], people = []] = data ?? [];
     return [
-      ...stores.filter((row) => has(row.name, row.owner_name, row.owner_email, ...row.other_stores.map((store) => store.name))).slice(0, 6).map((row): Result => ({ key: `s${row.id}`, icon: "stores", title: row.name, detail: row.owner_name || row.owner_email || "Store", to: `stores/${row.id}` })),
+      ...stores.filter((row) => has(row.name, row.owner_name, row.owner_email)).slice(0, 6).map((row): Result => ({ key: `s${row.id}`, icon: "stores", title: row.name, detail: row.owner_name || row.owner_email || "Store", to: `stores/${row.id}` })),
       ...people.filter((row) => has(row.full_name, row.email)).slice(0, 5).map((row): Result => ({ key: `p${row.id}`, icon: "people", title: row.full_name, detail: row.email, to: row.store_id ? `stores/${row.store_id}` : `people?q=${encodeURIComponent(row.email)}` })),
     ];
   }, [data, needle]);

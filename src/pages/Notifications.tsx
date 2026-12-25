@@ -179,7 +179,7 @@ export function Notifications() {
                 Store owner
                 <select className="field" value={audience.account_id ?? ""} onChange={(event) => change({ account_id: event.target.value || null })}>
                   <option value="">Every store owner</option>
-                  {stores.map((row) => (
+                  {stores.filter((row) => row.id === row.account_id).map((row) => (
                     <option key={row.id} value={row.id}>
                       {row.name}{row.other_stores.length ? ` and ${row.other_stores.length} more` : ""}{row.owner_email ? ` (${row.owner_email})` : ""}
                     </option>

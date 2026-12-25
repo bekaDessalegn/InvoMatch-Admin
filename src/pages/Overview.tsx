@@ -26,7 +26,7 @@ export function Overview() {
       />
       <Figures
         items={[
-          { label: "Monthly revenue", value: cents(overview.monthly_revenue_cents), note: `${plural(overview.paying, "paying store owner")}, list prices` },
+          { label: "Monthly revenue", value: cents(overview.monthly_revenue_cents), note: `${plural(overview.paying, "paying store")}, list prices` },
           { label: "Stores", value: count(overview.stores), note: `${plural(overview.accounts, "owner")}, ${count(overview.on_trial)} on trial` },
           { label: "Active stores, 30 days", value: count(month.totals.active_stores), change: { now: month.totals.active_stores, before: month.previous.active_stores } },
           { label: "Invoices, 30 days", value: count(month.totals.invoices), change: { now: month.totals.invoices, before: month.previous.invoices } },
@@ -75,7 +75,7 @@ export function Overview() {
 const EVENT_ICON: Record<ActivityEvent["kind"], IconName> = { invoice: "invoices", delivery: "deliveries", account: "stores", store: "stores", credit: "plans" };
 
 function Event({ event }: { event: ActivityEvent }) {
-  const to = event.account_id ? `stores/${event.account_id}` : "stores";
+  const to = event.store_id ? `stores/${event.store_id}` : "stores";
   const who = event.person ?? "Someone";
   const text = {
     invoice: `${who} scanned an invoice`,
@@ -98,6 +98,7 @@ function Event({ event }: { event: ActivityEvent }) {
 function needsAttention(stores: StoreRow[]) {
   const list: { store: StoreRow; title: string; detail: string; tone: Tone; order: number }[] = [];
   for (const store of stores) {
+    if (store.archived_at) continue;
     const add = (order: number, tone: Tone, title: string, detail: string) => list.push({ store, order, tone, title, detail });
     const until = freeUntil(store);
     const kind = access(store).group;
@@ -107,7 +108,7 @@ function needsAttention(stores: StoreRow[]) {
     if (kind === "trial" && store.trial_scans_remaining <= 10 && daysUntil(store.trial_ends_at!) > 3) add(2, "warn", `${plural(store.trial_scans_remaining, "trial scan")} left`, "They use it a lot. A good time to talk about a plan");
     if (until && daysUntil(until) <= 7) add(3, "warn", `Free access ends ${date(until)}`, "They need a plan after that");
     if (store.last_invoice_at && daysSince(store.last_invoice_at) >= 14) add(4, "plain", `Quiet for ${Math.floor(daysSince(store.last_invoice_at))} days`, `Last invoice ${date(store.last_invoice_at)}`);
-    if (!store.last_invoice_at && daysSince(store.created_at) >= 2) add(5, "plain", "Never scanned an invoice", `Signed up ${date(store.created_at)}`);
+    if (!store.last_invoice_at && daysSince(store.created_at) >= 2) add(5, "plain", "Never scanned an invoice", `${store.id === store.account_id ? "Signed up" : "Added"} ${date(store.created_at)}`);
   }
   // One line per store, its most urgent one.
   const seen = new Set<string>();
