@@ -70,6 +70,8 @@ export interface StoreRow {
   owner_email: string | null;
   subscription_override: "on" | "off" | null;
   subscription_enforced: boolean;
+  /** Sales, voids and more from the store's register. Off until turned on here. */
+  register_features: boolean;
   plan_scans_remaining: number;
   topup_scans_remaining: number;
   trial_scans_remaining: number;
@@ -235,6 +237,8 @@ export const adminApi = {
       `/admin/stores/${id}/subscription`,
       { method: "PATCH", body: JSON.stringify({ override, free_until: freeUntil }) },
     ),
+  setRegisterFeatures: (id: string, enabled: boolean) =>
+    request<{ register_features: boolean }>(`/admin/stores/${id}/registers`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
   adjustScans: (id: string, delta: number, note: string) =>
     request<{ scans_remaining: number }>(`/admin/stores/${id}/scans`, {
       method: "POST",

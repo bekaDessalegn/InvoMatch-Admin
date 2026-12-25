@@ -12,6 +12,7 @@ const TABS = [
   { id: "invoices", label: "Invoices" },
   { id: "deliveries", label: "Deliveries" },
   { id: "access", label: "Plan and scans" },
+  { id: "features", label: "Features" },
 ];
 
 export function StorePage({ id, tab }: { id: string; tab: string }) {
@@ -42,6 +43,7 @@ export function StorePage({ id, tab }: { id: string; tab: string }) {
       {tab === "invoices" && <InvoiceList path={`${path}/invoices`} params={params} store={id} />}
       {tab === "deliveries" && <DeliveryList path={`${path}/deliveries`} params={params} store={id} />}
       {tab === "access" && <Access store={store} reload={reload} />}
+      {tab === "features" && <Features store={store} reload={reload} />}
     </>
   );
 }
@@ -78,6 +80,40 @@ function Summary({ store }: { store: StoreDetail }) {
         </Sheet>
       </div>
     </div>
+  );
+}
+
+function Features({ store, reload }: { store: StoreDetail; reload: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const { busy, error, setError, run } = useAction();
+  const on = store.register_features;
+
+  async function save() {
+    if (!(await run(() => adminApi.setRegisterFeatures(store.id, !on)))) return;
+    setConfirming(false);
+    reload();
+  }
+
+  return (
+    <Sheet title="Features" note="Only for this store. Other stores of this owner are not changed">
+      <ul className="switches">
+        <li>
+          <span><strong id="registers">Register features</strong><small>{on ? "This store can use the features that work with its register." : "This store does not see anything about registers in the app."}</small></span>
+          <button role="switch" aria-checked={on} aria-labelledby="registers" onClick={() => { setError(null); setConfirming(true); }}><i />{on ? "On" : "Off"}</button>
+        </li>
+      </ul>
+      {confirming && (
+        <Confirm
+          title={`Turn register features ${on ? "off" : "on"} for ${store.name}?`}
+          body={on ? "The store stops seeing them the next time the app refreshes. Invoices, deliveries and credits are not changed." : "The store sees them the next time the app refreshes. Invoices, deliveries and credits are not changed."}
+          action={on ? "Turn off" : "Turn on"}
+          busy={busy}
+          error={error}
+          onConfirm={save}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+    </Sheet>
   );
 }
 

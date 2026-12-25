@@ -144,7 +144,7 @@ function view(parts: string[], known: boolean): ReactNode {
   if (!known) return <Overview />;
   switch (page) {
     case "analytics": return <Analytics />;
-    case "stores": return id ? <StorePage key={id} id={id} tab={["invoices", "deliveries", "access"].includes(tab) ? tab : ""} /> : <Stores />;
+    case "stores": return id ? <StorePage key={id} id={id} tab={["invoices", "deliveries", "access", "features"].includes(tab) ? tab : ""} /> : <Stores />;
     case "people": return <People />;
     case "invoices": return <Invoices />;
     case "deliveries": return <Deliveries />;
