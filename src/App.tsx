@@ -119,7 +119,7 @@ function Shell({ email }: { email: string }) {
       </header>
       {menu && <div className="side-back" onClick={() => setMenu(false)} />}
       <aside className={menu ? "side open" : "side"}>
-        <a className="brand" href="#/overview"><img src={logo} alt="" width={30} height={30} /><span>InvoMatch<small>Admin</small></span></a>
+        <a className="brand" href="#/overview"><img src={logo} alt="" width={30} height={30} /><span>InvoMatch<small>{import.meta.env.MODE === "test" ? "Test admin" : "Admin"}</small></span></a>
         <button className="find" onClick={() => setSearching(true)}><Icon name="search" />Search<kbd>{command}</kbd></button>
         <nav aria-label="Main">
           {NAV.map((group, index) => (
